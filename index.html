@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحق!!</title>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;font-family:Tajawal,sans-serif;color:#fff;background:linear-gradient(130deg,#12063a,#3b0f70,#0b4f6c,#12063a);background-size:300% 300%;animation:sky 16s ease infinite;padding:24px 16px;text-align:center;overflow-x:hidden}
+@keyframes sky{50%{background-position:100% 100%}}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+main{position:relative;width:min(460px,100%);margin:auto}
+h1{font:clamp(3.6rem,18vw,6rem)/1.3 Lalezar,sans-serif;color:#ffd166;text-shadow:0 0 28px #ff6b9d}
+h2{font:1.8rem Lalezar,sans-serif;margin-bottom:10px}
+.card{margin-top:16px;padding:22px 18px;border-radius:30px 8px;background:#ffffff14;border:1px solid #ffffff38;backdrop-filter:blur(14px);box-shadow:0 18px 50px #0007}
+input,textarea{width:100%;margin-bottom:12px;padding:14px;border-radius:14px;border:2px solid #ffffff30;background:#0004;color:#fff;font:1rem Tajawal,sans-serif}
+button{width:100%;padding:12px;border:0;border-radius:40px;font:1.35rem Lalezar,sans-serif;color:#23063a;background:linear-gradient(90deg,#ffd166,#ff8fb1);cursor:pointer}
+button:focus-visible,input:focus,textarea:focus{outline:3px solid #5ef2d6}
+#time{font:4.5rem Lalezar,sans-serif;color:#5ef2d6;direction:ltr}
+.row{display:flex;gap:10px;margin-top:16px}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0;direction:ltr}
+#board button{aspect-ratio:1;padding:0;border-radius:16px;font-size:2rem;background:linear-gradient(145deg,#7b3fe4,#ff6b9d);box-shadow:0 6px 0 #0006;transition:transform .25s}
+#board button.open{background:#fff;transform:rotateY(180deg)}
+#board button span{display:inline-block;transform:rotateY(180deg)}
+#board button.done{background:#5ef2d6}
+#modal{position:fixed;inset:0;z-index:5;background:#0b0326ee;overflow:auto;padding:20px 16px}
+#sheet{position:relative;max-width:460px;margin:auto;padding-top:56px}
+#close{position:absolute;top:0;left:0;width:46px;height:46px;padding:0}
+li{list-style:none;display:flex;gap:12px;text-align:right;margin-top:12px;padding:14px;border-radius:22px;background:linear-gradient(120deg,#ffffff1f,#ffffff0a);border:1px solid #ffffff30}
+li.win{border:2px solid #ffd166;box-shadow:0 0 24px #ffd16666}
+li i{font:1.6rem Lalezar,sans-serif;font-style:normal;min-width:36px}
+li div{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+li b{display:block;color:#ffd166;font-size:1.15rem}
+.msg{min-height:1.5em;margin-top:10px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+  <h1>الحق!!</h1>
+
+  <form class="card" id="login">
+    <h2 id="hello">سجّل دخولك</h2>
+    <div id="fields"><input id="fn" placeholder="الاسم الأول" maxlength="25"><input id="ln" placeholder="اسم العائلة" maxlength="25"></div>
+    <button>دخول</button>
+  </form>
+
+  <form class="card" id="specs" hidden>
+    <h2>اكتب مواصفات موقعك</h2>
+    <textarea id="idea" rows="6" maxlength="1500" placeholder="اسم الموقع، وش يسوي، وش تبغى فيه" required></textarea>
+    <button id="send">أرسل صوتي</button>
+    <p class="msg" id="sendMsg" role="status"></p>
+  </form>
+
+  <section id="home" hidden>
+    <div class="card"><h2 id="welcome"></h2><p id="result"></p><div id="time">10:00</div><button id="del" style="background:#ff4d6d;color:#fff">امسح صوتي</button><p class="msg" id="delMsg" role="status"></p></div>
+    <div class="row"><button id="openList">قائمة الأصوات</button><button id="logout">تسجيل خروج</button></div>
+    <div class="card"><h2>لعبة الذاكرة</h2><p id="score" role="status"></p><div id="board"></div><button id="again">لعبة جديدة</button></div>
+  </section>
+  <p id="demo" hidden style="margin-top:14px;color:#ffd166">وضع التجربة: الأصوات ما توصل لأحد إلى أن تربط قاعدة البيانات.</p>
+</main>
+
+<div id="modal" hidden><div id="sheet">
+  <button id="close" aria-label="إغلاق">✕</button>
+  <h2>🏆 قائمة الأصوات</h2>
+  <ul id="list"></ul><p class="msg" id="listMsg"></p>
+  <button id="ownerBtn" style="margin-top:16px">أنا صاحب الموقع</button>
+  <form id="owner" hidden class="card">
+    <input id="email" type="email" placeholder="إيميلك" dir="ltr" required>
+    <input id="pass" type="password" placeholder="كلمة السر" dir="ltr" required>
+    <button>اعرض المواصفات</button>
+  </form>
+</div></div>
+
+<script>
+// حط بيانات Firebase هنا
+const DB = "https://djdj-1f996-default-rtdb.firebaseio.com/";
+const API_KEY = "AIzaSyAb232LKbOW7AWo7hBHRNnzm8Gky5XWT4U";
+
+const $ = id => document.getElementById(id);
+const base = DB.replace(/\/$/, "");
+let st = {}, token = "";
+try { st = JSON.parse(localStorage.getItem("alhaq")) || {}; } catch {}
+const save = () => { try { localStorage.setItem("alhaq", JSON.stringify(st)); } catch {} };
+
+function show() {
+  const home = st.in && st.voted;
+  $("login").hidden = !!st.in;
+  $("specs").hidden = !st.in || !!st.voted;
+  $("home").hidden = !home;
+  $("fields").hidden = !!st.name;
+  $("hello").textContent = st.name ? "أهلاً " + st.name : "سجّل دخولك";
+  if (home) {
+    $("welcome").textContent = "هلا " + st.name;
+    $("result").textContent = st.won ? "🎉 جيت أول واحد!" : "وصل صوتك";
+    tick();
+  }
+}
+$("login").onsubmit = e => {
+  e.preventDefault();
+  if (!st.name) {
+    const a = $("fn").value.trim(), b = $("ln").value.trim();
+    if (!a || !b) return;
+    st.name = a + " " + b;
+  }
+  st.in = true; save(); show();
+};
+$("logout").onclick = () => { st.in = false; save(); show(); };
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(base + "/" + path, {method, cache: "no-store", body: body && JSON.stringify(body)});
+  if (!r.ok) throw r.status;
+  return r.json();
+}
+const winner = names => Object.entries(names || {}).sort((a, b) => a[1].time - b[1].time)[0]?.[0];
+async function signIn() {
+  const url = st.refresh ? "https://securetoken.googleapis.com/v1/token?key=" : "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=";
+  const r = await fetch(url + API_KEY, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(st.refresh ? {grant_type: "refresh_token", refresh_token: st.refresh} : {returnSecureToken: true})});
+  if (!r.ok) throw r.status;
+  const d = await r.json();
+  st.refresh = d.refreshToken || d.refresh_token; st.uid = d.localId || d.user_id; save();
+  return d.idToken || d.id_token;
+}
+
+$("specs").onsubmit = async e => {
+  e.preventDefault();
+  const idea = $("idea").value.trim();
+  if (!idea) return;
+  $("send").disabled = true;
+  $("sendMsg").textContent = "نرسل صوتك…";
+  try {
+    if (!DB) { st.id = "demo"; st.idea = idea; st.won = true; }
+    else {
+      const t = await signIn();
+      await api("votes/" + st.uid + ".json?auth=" + t, "PUT", {name: st.name, idea});
+      await api("names/" + st.uid + ".json?auth=" + t, "PUT", {name: st.name, time: {".sv": "timestamp"}});
+      st.id = st.uid;
+      st.won = winner(await api("names.json")) === st.id;
+    }
+    st.voted = true; st.end = Date.now() + 600000; save(); show();
+    if (st.won) party();
+  } catch {
+    $("sendMsg").textContent = "ما انرسل صوتك، حاول مرة ثانية.";
+    $("send").disabled = false;
+  }
+};
+
+function tick() {
+  if (!st.voted) return;
+  const s = Math.max(0, Math.ceil((st.end - Date.now()) / 1000));
+  $("time").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+setInterval(tick, 500);
+
+async function loadList() {
+  try {
+    let rows, win;
+    if (!DB) { rows = st.voted ? [{id: "demo", name: st.name, idea: st.idea, time: 0}] : []; win = "demo"; }
+    else {
+      const [names, votes] = await Promise.all([api("names.json"), token ? api("votes.json?auth=" + token) : null]);
+      rows = Object.entries(names || {}).map(([id, v]) => ({...v, id, idea: votes?.[id]?.idea}));
+      win = winner(names);
+    }
+    rows.sort((a, b) => (b.id === win) - (a.id === win) || a.time - b.time);
+    $("list").textContent = "";
+    rows.forEach((v, i) => {
+      const li = document.createElement("li"), n = document.createElement("i"), d = document.createElement("div"), name = document.createElement("b");
+      if (v.id === win) li.className = "win";
+      n.textContent = v.id === win ? "🥇" : i + 1;
+      name.textContent = v.name;
+      d.append(name, v.id === win ? "أول واحد صوّت" : "صوّت");
+      if (v.idea && (token || !DB)) d.append("\n" + v.idea);
+      li.append(n, d); $("list").append(li);
+    });
+    $("listMsg").textContent = rows.length ? "عدد الأصوات: " + rows.length : "ما فيه أصوات للحين.";
+  } catch { $("listMsg").textContent = "ما قدرنا نجيب القائمة، حاول مرة ثانية."; }
+}
+function openList() { $("modal").hidden = false; $("ownerBtn").hidden = !DB || !!token; loadList(); }
+const closeList = () => { $("modal").hidden = true; $("owner").hidden = true; };
+$("openList").onclick = openList;
+$("close").onclick = closeList;
+onkeydown = e => { if (e.key === "Escape") closeList(); };
+$("ownerBtn").onclick = () => $("owner").hidden = false;
+$("owner").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + API_KEY, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email: $("email").value, password: $("pass").value, returnSecureToken: true})});
+    if (!r.ok) throw 0;
+    token = (await r.json()).idToken;
+    $("owner").hidden = $("ownerBtn").hidden = true;
+    loadList();
+  } catch { $("listMsg").textContent = "الإيميل أو كلمة السر غلط."; }
+};
+
+// كل زائر يمسح صوته هو فقط (ضغطتين للتأكيد)
+let armed = false;
+function resetVote() { delete st.voted; delete st.id; delete st.won; delete st.end; delete st.idea; save(); $("send").disabled = false; $("sendMsg").textContent = ""; $("idea").value = ""; show(); }
+$("del").onclick = async () => {
+  if (!armed) { armed = true; $("del").textContent = "متأكد؟ اضغط مرة ثانية"; return; }
+  armed = false; $("del").textContent = "امسح صوتي";
+  try {
+    if (DB) { const t = await signIn(); await api(".json?auth=" + t, "PATCH", {["votes/" + st.id]: null, ["names/" + st.id]: null}); }
+    $("delMsg").textContent = "";
+    resetVote();
+  } catch { $("delMsg").textContent = "ما انمسح صوتك، حاول مرة ثانية."; }
+};
+// تحديث حالة صوتك: انمسح؟ صرت الأول؟
+async function sync() {
+  if (!DB || !st.voted) return;
+  const id = st.id;
+  try {
+    const names = await api("names.json");
+    if (st.id !== id) return;
+    if (!names?.[id]) return resetVote();
+    st.won = winner(names) === id; save(); show();
+  } catch {}
+}
+setInterval(sync, 10000);
+
+// لعبة الذاكرة
+let open = [], moves = 0, found = 0, timer;
+function newGame() {
+  clearTimeout(timer); open = []; moves = found = 0;
+  const cards = [..."🐪🌴⭐🚀🍉🎈🦊💎".match(/./gu), ..."🐪🌴⭐🚀🍉🎈🦊💎".match(/./gu)];
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  $("board").textContent = "";
+  $("score").textContent = "طابق كل صورتين";
+  cards.forEach(icon => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-label", "بطاقة");
+    b.onclick = () => flip(b, icon);
+    $("board").append(b);
+  });
+}
+function flip(b, icon) {
+  if (open.length === 2 || b.className) return;
+  const s = document.createElement("span"); s.textContent = icon;
+  b.append(s); b.className = "open"; b.setAttribute("aria-label", icon);
+  open.push({b, icon});
+  if (open.length < 2) return;
+  moves++;
+  const [x, y] = open;
+  if (x.icon === y.icon) {
+    x.b.classList.add("done"); y.b.classList.add("done"); open = []; found++;
+    $("score").textContent = found === 8 ? "🎉 فزت بعد " + moves + " محاولة" : "المحاولات: " + moves;
+    if (found === 8) party();
+  } else {
+    $("score").textContent = "المحاولات: " + moves;
+    timer = setTimeout(() => { for (const o of open) { o.b.textContent = ""; o.b.className = ""; o.b.setAttribute("aria-label", "بطاقة"); } open = []; }, 800);
+  }
+}
+$("again").onclick = newGame;
+
+// الخلفية المتحركة
+const c = $("c"), g = c.getContext("2d");
+const colors = ["#ffd166", "#ff6b9d", "#5ef2d6", "#b794ff"];
+let dots = [];
+const dot = burst => ({x: Math.random() * c.width, y: burst ? -Math.random() * c.height : Math.random() * c.height, r: Math.random() * (burst ? 6 : 3) + 1, s: burst ? Math.random() * 5 + 3 : -(Math.random() * .7 + .2), k: colors[Math.random() * 4 | 0], burst});
+function size() { c.width = innerWidth; c.height = innerHeight; dots = Array.from({length: 70}, () => dot()); }
+function party() { for (let i = 0; i < 160; i++) dots.push(dot(true)); }
+const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+function draw() {
+  g.clearRect(0, 0, c.width, c.height);
+  dots = dots.filter(d => !d.burst || d.y < c.height);
+  for (const d of dots) {
+    d.y += d.s;
+    if (d.y < -10 && !d.burst) d.y = c.height + 10;
+    g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fillStyle = d.k; g.fill();
+  }
+  if (!still) requestAnimationFrame(draw);
+}
+onresize = size; size(); draw();
+
+$("demo").hidden = !!DB;
+newGame(); show(); sync();
+if (location.hash === "#admin") openList();
+</script>
+</body>
+</html>
